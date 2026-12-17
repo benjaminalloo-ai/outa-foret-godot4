@@ -5,13 +5,13 @@ extends Node3D
 ## - Falaises rocheuses + 2 grandes cascades animées avec écume, brume montante et lac interactif au toucher
 ## - Éclairage naturel Pixar (soleil, rebond ciel, rayons volumétriques, lucioles, lanternes des cabanes)
 
-@export var dense_forest_trees: int = 195
+@export var dense_forest_trees: int = 310
 @export var plains_grass_count: int = 165
 @export var plains_flowers_count: int = 85
 @export var forest_ferns_count: int = 95
-@export var rock_count: int = 46
-@export var mushroom_count: int = 38
-@export var relic_count: int = 16
+@export var rock_count: int = 58
+@export var mushroom_count: int = 44
+@export var relic_count: int = 20
 
 @onready var terrain_root: Node3D = $TerrainRoot
 @onready var forest_props: Node3D = $ForestProps
@@ -23,7 +23,7 @@ extends Node3D
 @onready var sky_fill_light: DirectionalLight3D = $SkyFillLight
 @onready var hud: CanvasLayer = $TouchHUD
 
-const WORLD_SIZE: float = 320.0
+const WORLD_SIZE: float = 560.0
 const POND_CENTER := Vector2(22.0, -24.0)
 const POND_RADIUS: float = 15.5
 const POND_WATER_Y: float = -0.48
@@ -36,6 +36,7 @@ var _elders: Array[Dictionary] = []
 var _lilypads: Array[Dictionary] = []
 var _sunbeams: Array[MeshInstance3D] = []
 var _hut_lights: Array[OmniLight3D] = []
+var _campfire_light: OmniLight3D = null
 var _motes: Array[Dictionary] = []
 var _mist_puffs: Array[Dictionary] = []
 var _splash_drops: Array[Dictionary] = []
@@ -60,47 +61,53 @@ var _elapsed: float = 0.0
 const TIME_MODES := [
 	{
 		"name": "Matin Doré",
-		"sky": "res://assets/textures/hdri_morning.jpg",
+		"sky": "res://assets/textures/sky_morning.hdr",
+		"exposure": 1.04,
+		"ambient_energy": 0.95,
 		"sun_rot": Vector3(-34.0, 38.0, 0.0),
-		"sun_color": Color(1.0, 0.94, 0.80),
-		"sun_energy": 1.55,
-		"fill_color": Color(0.62, 0.82, 1.0),
-		"fill_energy": 0.30,
-		"fog_color": Color(0.74, 0.86, 0.82),
-		"fog_density": 0.0028,
-		"water_sky": Color(0.74, 0.92, 0.99),
-		"beam_color": Color(1.0, 0.93, 0.68),
-		"beam_intensity": 0.16,
-		"hut_light": 1.2,
+		"sun_color": Color(1.0, 0.94, 0.82),
+		"sun_energy": 1.48,
+		"fill_color": Color(0.58, 0.78, 1.0),
+		"fill_energy": 0.28,
+		"fog_color": Color(0.64, 0.76, 0.84),
+		"fog_density": 0.0026,
+		"water_sky": Color(0.54, 0.74, 0.88),
+		"beam_color": Color(1.0, 0.93, 0.72),
+		"beam_intensity": 0.13,
+		"hut_light": 1.6,
 	},
 	{
 		"name": "Crépuscule",
-		"sky": "res://assets/textures/hdri_dusk.jpg",
-		"sun_rot": Vector3(-15.0, 128.0, 0.0),
-		"sun_color": Color(1.0, 0.58, 0.32),
-		"sun_energy": 1.25,
-		"fill_color": Color(0.42, 0.52, 0.88),
-		"fill_energy": 0.26,
-		"fog_color": Color(0.68, 0.46, 0.44),
-		"fog_density": 0.0042,
-		"water_sky": Color(0.95, 0.62, 0.46),
-		"beam_color": Color(1.0, 0.66, 0.36),
-		"beam_intensity": 0.22,
+		"sky": "res://assets/textures/sky_dusk.hdr",
+		"exposure": 0.95,
+		"ambient_energy": 0.62,
+		"sun_rot": Vector3(-14.0, 128.0, 0.0),
+		"sun_color": Color(1.0, 0.56, 0.28),
+		"sun_energy": 1.15,
+		"fill_color": Color(0.38, 0.48, 0.82),
+		"fill_energy": 0.16,
+		"fog_color": Color(0.58, 0.38, 0.36),
+		"fog_density": 0.0040,
+		"water_sky": Color(0.76, 0.48, 0.36),
+		"beam_color": Color(1.0, 0.62, 0.32),
+		"beam_intensity": 0.16,
 		"hut_light": 3.4,
 	},
 	{
 		"name": "Nuit Lucioles",
-		"sky": "res://assets/textures/hdri_night.jpg",
+		"sky": "res://assets/textures/sky_night.hdr",
+		"exposure": 1.05,
+		"ambient_energy": 0.55,
 		"sun_rot": Vector3(-48.0, -42.0, 0.0),
-		"sun_color": Color(0.56, 0.72, 1.0),
-		"sun_energy": 0.48,
-		"fill_color": Color(0.20, 0.32, 0.62),
-		"fill_energy": 0.18,
-		"fog_color": Color(0.09, 0.14, 0.26),
-		"fog_density": 0.0054,
-		"water_sky": Color(0.24, 0.38, 0.66),
-		"beam_color": Color(0.55, 0.74, 1.0),
-		"beam_intensity": 0.07,
+		"sun_color": Color(0.48, 0.66, 1.0),
+		"sun_energy": 0.42,
+		"fill_color": Color(0.16, 0.28, 0.55),
+		"fill_energy": 0.14,
+		"fog_color": Color(0.07, 0.12, 0.22),
+		"fog_density": 0.0052,
+		"water_sky": Color(0.18, 0.30, 0.52),
+		"beam_color": Color(0.45, 0.68, 1.0),
+		"beam_intensity": 0.06,
 		"hut_light": 5.2,
 	},
 ]
@@ -152,8 +159,8 @@ func get_terrain_height(x: float, z: float) -> float:
 	var side_ridge := (1.0 - smoothstep(14.0, 34.0, p.distance_to(Vector2(50.0, -34.0)))) * 12.5
 	var ridge_h := maxf(cliff_plateau, side_ridge)
 
-	# 3. Bordures montagneuses lointaines douces autour du monde
-	var edge_rim := smoothstep(122.0, 158.0, d_center) * 14.0
+	# 3. Bordures montagneuses lointaines douces autour du grand monde (560m x 560m)
+	var edge_rim := smoothstep(218.0, 276.0, d_center) * 22.0
 
 	# 4. Bassin profond du lac émeraude au pied des cascades
 	var d_pond := p.distance_to(POND_CENTER)
@@ -171,7 +178,7 @@ func mix_f(a: float, b: float, t: float) -> float:
 
 
 func is_in_plains(x: float, z: float) -> bool:
-	return z > 20.0 and x > -72.0 and x < 52.0
+	return z > 20.0 and x > -120.0 and x < 110.0
 
 
 func get_biome_name(pos: Vector3) -> String:
@@ -192,7 +199,7 @@ func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 
 func _build_vast_terrain() -> void:
-	var grid: int = 104
+	var grid: int = 168
 	var half: float = WORLD_SIZE * 0.5
 	var step: float = WORLD_SIZE / float(grid)
 
@@ -222,9 +229,9 @@ func _build_vast_terrain() -> void:
 				var path_plains := _dist_to_segment(p2, Vector2(0.0, 4.0), Vector2(-6.0, 68.0))
 				var path_forest := _dist_to_segment(p2, Vector2(-4.0, 0.0), Vector2(-62.0, -14.0))
 				var d_path := minf(path_lake, minf(path_plains, path_forest))
-				var w_path := maxf(1.0 - smoothstep(5.0, 12.0, d_center), 1.0 - smoothstep(2.0, 5.2, d_path))
-				var w_wet := 1.0 - smoothstep(POND_RADIUS - 1.0, POND_RADIUS + 3.4, d_pond)
-				cols.append(Color(clampf(w_path * 0.85, 0.0, 1.0), 1.0, clampf(w_wet, 0.0, 1.0), 1.0))
+				var w_path := maxf(1.0 - smoothstep(4.5, 11.0, d_center), 1.0 - smoothstep(1.8, 4.8, d_path))
+				var w_wet := 1.0 - smoothstep(POND_RADIUS - 1.2, POND_RADIUS + 3.2, d_pond)
+				cols.append(Color(clampf(w_path * 0.82, 0.0, 1.0), 1.0, clampf(w_wet, 0.0, 1.0), 1.0))
 
 			# Triangle 1
 			st.set_color(cols[0]); st.set_uv(Vector2(x0, z0) * 0.12); st.add_vertex(pts[0])
@@ -241,11 +248,18 @@ func _build_vast_terrain() -> void:
 
 	var t_mat := ShaderMaterial.new()
 	t_mat.shader = load("res://shaders/pixar_terrain.gdshader")
-	t_mat.set_shader_parameter("grass_albedo", load("res://assets/textures/pixar_ground_diff.jpg"))
-	t_mat.set_shader_parameter("grass_normal", load("res://assets/textures/pixar_ground_norm.jpg"))
-	t_mat.set_shader_parameter("grass_roughness", load("res://assets/textures/pixar_ground_rough.jpg"))
-	t_mat.set_shader_parameter("path_albedo", load("res://assets/textures/pixar_path_diff.jpg"))
-	t_mat.set_shader_parameter("path_normal", load("res://assets/textures/pixar_path_norm.jpg"))
+	t_mat.set_shader_parameter("grass_albedo", load("res://assets/textures/ph_ground_diff.jpg"))
+	t_mat.set_shader_parameter("grass_normal", load("res://assets/textures/ph_ground_norm.jpg"))
+	t_mat.set_shader_parameter("grass_roughness", load("res://assets/textures/ph_ground_rough.jpg"))
+	t_mat.set_shader_parameter("path_albedo", load("res://assets/textures/ph_path_diff.jpg"))
+	t_mat.set_shader_parameter("path_normal", load("res://assets/textures/ph_path_norm.jpg"))
+	t_mat.set_shader_parameter("path_roughness", load("res://assets/textures/ph_path_rough.jpg"))
+	t_mat.set_shader_parameter("cliff_albedo", load("res://assets/textures/ph_cliff_diff.jpg"))
+	t_mat.set_shader_parameter("cliff_normal", load("res://assets/textures/ph_cliff_norm.jpg"))
+	t_mat.set_shader_parameter("cliff_roughness", load("res://assets/textures/ph_cliff_rough.jpg"))
+	t_mat.set_shader_parameter("pebble_albedo", load("res://assets/textures/ph_pebbles_diff.jpg"))
+	t_mat.set_shader_parameter("pebble_normal", load("res://assets/textures/ph_pebbles_norm.jpg"))
+	t_mat.set_shader_parameter("pebble_roughness", load("res://assets/textures/ph_pebbles_rough.jpg"))
 	mesh.surface_set_material(0, t_mat)
 
 	var body := StaticBody3D.new()
@@ -260,15 +274,15 @@ func _build_vast_terrain() -> void:
 
 
 # ---------------------------------------------------------------------------
-# GRAND LAC ÉMERAUDE INTERACTIF + FALAISES PHOTOGRAMMÉTRIQUES + 2 CASCADES !
+# GRAND LAC ÉMERAUDE INTERACTIF + FALAISES FORESTIÈRES PHOTOGRAMMÉTRIQUES + CASCADES !
 # ---------------------------------------------------------------------------
 func _build_lake_and_waterfalls() -> void:
-	# 1. Surface d'eau haute précision (68x68 subdivisions) avec ondes au toucher !
+	# 1. Surface d'eau haute précision (72x72 subdivisions) avec réfraction, profondeur & ondes !
 	var pond := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(POND_RADIUS * 2.15, POND_RADIUS * 2.15)
-	plane.subdivide_width = 68
-	plane.subdivide_depth = 68
+	plane.subdivide_width = 72
+	plane.subdivide_depth = 72
 	pond.mesh = plane
 	pond.position = Vector3(POND_CENTER.x, POND_WATER_Y, POND_CENTER.y)
 	pond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -281,57 +295,93 @@ func _build_lake_and_waterfalls() -> void:
 	pond.material_override = _water_mat
 	terrain_root.add_child(pond)
 
-	# 2. Falaises rocheuses scannées Poly Haven (26m x 12.8m) encadrant les doubles cascades
-	var cliff_scene: PackedScene = load("res://assets/models/ph_cliff.glb")
-	if cliff_scene:
-		var cliff_specs: Array[Dictionary] = [
-			{"pos": Vector3(29.0, -0.8, -42.5), "rot": 0.28, "sc": Vector3(1.10, 1.15, 1.05)},
-			{"pos": Vector3(42.5, -0.8, -32.0), "rot": -0.78, "sc": Vector3(1.00, 1.00, 1.00)},
-			{"pos": Vector3(13.5, -1.0, -43.0), "rot": 0.92, "sc": Vector3(0.95, 0.92, 0.95)},
-		]
-		for cs in cliff_specs:
-			var cl: Node3D = cliff_scene.instantiate()
+	# 2. Parois rocheuses forestières photogrammétriques (Poly Haven rock_face_01 & 02) couvrant toute la falaise
+	var cliff1_scene: PackedScene = load("res://assets/models/ph_cliff_face_01.glb")
+	var cliff2_scene: PackedScene = load("res://assets/models/ph_cliff_face_02.glb")
+	var ledge_rock_scene: PackedScene = load("res://assets/models/ph_moss_rock.glb")
+	var cliff_specs: Array[Dictionary] = [
+		{"scene": cliff1_scene, "pos": Vector3(26.5, -1.2, -39.5), "rot": 0.35, "sc": Vector3(1.25, 1.32, 1.15)},
+		{"scene": cliff2_scene, "pos": Vector3(36.0, -1.2, -35.0), "rot": -0.38, "sc": Vector3(1.30, 1.30, 1.18)},
+		{"scene": cliff1_scene, "pos": Vector3(44.5, -1.6, -27.5), "rot": -0.95, "sc": Vector3(1.22, 1.28, 1.15)},
+		{"scene": cliff2_scene, "pos": Vector3(47.5, -1.8, -19.0), "rot": -1.42, "sc": Vector3(1.18, 1.24, 1.12)},
+		{"scene": cliff2_scene, "pos": Vector3(15.8, -1.8, -39.5), "rot": 0.88, "sc": Vector3(1.05, 1.05, 1.00)},
+		{"scene": cliff2_scene, "pos": Vector3(31.5, 5.5, -39.0),  "rot": 0.08, "sc": Vector3(1.15, 0.85, 1.05)},
+		{"scene": cliff1_scene, "pos": Vector3(40.5, 4.8, -31.0),  "rot": -0.65, "sc": Vector3(1.18, 0.90, 1.08)},
+	]
+	for cs in cliff_specs:
+		var c_sc: PackedScene = cs["scene"]
+		if c_sc:
+			var cl: Node3D = c_sc.instantiate()
 			cl.position = cs["pos"]
 			cl.rotation.y = cs["rot"]
 			cl.scale = cs["sc"]
 			forest_props.add_child(cl)
 
-	# 3. Deux grandes CASCADES animées (courbe parabolique de chute d'eau + écume + brume!)
+	# Rochers moussus encadrant le sommet et la base des deux cascades (cachent la naissance de la chute)
+	if ledge_rock_scene:
+		var wf_rocks: Array[Dictionary] = [
+			{"pos": Vector3(24.6, 10.6, -36.0), "rot": 0.4, "sc": Vector3(1.8, 1.4, 1.6)},
+			{"pos": Vector3(31.2, 10.5, -35.8), "rot": 1.7, "sc": Vector3(1.9, 1.5, 1.7)},
+			{"pos": Vector3(33.0, 8.2, -31.5),  "rot": 2.4, "sc": Vector3(1.6, 1.3, 1.5)},
+			{"pos": Vector3(37.2, 8.4, -30.8),  "rot": 0.9, "sc": Vector3(1.7, 1.4, 1.6)},
+			{"pos": Vector3(22.6, POND_WATER_Y - 0.3, -31.0), "rot": 0.6, "sc": Vector3(1.6, 1.2, 1.5)},
+			{"pos": Vector3(29.2, POND_WATER_Y - 0.3, -29.8), "rot": 2.1, "sc": Vector3(1.5, 1.1, 1.4)},
+		]
+		for wr in wf_rocks:
+			var rk: Node3D = ledge_rock_scene.instantiate()
+			rk.position = wr["pos"]
+			rk.rotation.y = wr["rot"]
+			rk.scale = wr["sc"]
+			forest_props.add_child(rk)
+
+	# 3. Deux grandes CASCADES réalistes multi-couches
 	_waterfall_mat = ShaderMaterial.new()
 	_waterfall_mat.shader = load("res://shaders/pixar_waterfall.gdshader")
 
-	_add_waterfall_curtain(Vector3(28.2, 11.8, -36.2), Vector3(26.0, POND_WATER_Y - 0.15, -31.8), 6.2)
-	_add_waterfall_curtain(Vector3(34.8, 9.2, -31.5),  Vector3(31.8, POND_WATER_Y - 0.15, -28.0), 4.0)
+	_add_waterfall_curtain(Vector3(28.0, 11.4, -36.5), Vector3(26.0, POND_WATER_Y - 0.15, -31.8), 5.6)
+	_add_waterfall_curtain(Vector3(34.6, 8.9, -31.8),  Vector3(31.8, POND_WATER_Y - 0.15, -28.0), 3.6)
 
-	# 4. Nuages de brume / embruns montants au pied des cascades
-	var mist_mat := StandardMaterial3D.new()
-	mist_mat.albedo_color = Color(0.92, 0.98, 1.0, 0.24)
-	mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mist_mat.roughness = 1.0
-	var mist_sph := SphereMesh.new()
-	mist_sph.radius = 1.4
-	mist_sph.height = 1.8
-	mist_sph.radial_segments = 10
-	mist_sph.rings = 6
-
-	var splash_bases: Array[Vector3] = [
-		Vector3(26.0, POND_WATER_Y + 0.6, -31.6),
-		Vector3(24.5, POND_WATER_Y + 0.8, -31.0),
-		Vector3(27.5, POND_WATER_Y + 0.7, -31.4),
-		Vector3(31.8, POND_WATER_Y + 0.5, -28.0),
-		Vector3(30.8, POND_WATER_Y + 0.7, -27.4),
+	# 4. Vrais nuages de brume & embruns GPUParticles3D au pied des cascades !
+	var mist_tex: Texture2D = load("res://assets/textures/vfx_soft_mist.png")
+	var mist_spots: Array[Vector3] = [
+		Vector3(26.0, POND_WATER_Y + 0.4, -31.2),
+		Vector3(31.8, POND_WATER_Y + 0.4, -27.5),
 	]
-	for i in range(splash_bases.size()):
-		var puff := MeshInstance3D.new()
-		puff.mesh = mist_sph
-		puff.material_override = mist_mat
-		puff.position = splash_bases[i]
-		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		atmosphere_root.add_child(puff)
-		_mist_puffs.append({"node": puff, "base": splash_bases[i], "phase": float(i) * 1.3})
+	for sp in mist_spots:
+		var gp := GPUParticles3D.new()
+		gp.position = sp
+		gp.amount = 42
+		gp.lifetime = 3.4
+		gp.preprocess = 2.5
+		gp.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(16, 12, 16))
 
-	# 5. 10 Nénuphars Pixar avec fleurs de lotus flottant sur le lac
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(3.0, 0.5, 1.6)
+		pm.direction = Vector3(0.0, 1.0, 0.35)
+		pm.spread = 35.0
+		pm.initial_velocity_min = 0.7
+		pm.initial_velocity_max = 1.8
+		pm.gravity = Vector3(0.0, 0.16, 0.0)
+		pm.scale_min = 2.8
+		pm.scale_max = 5.4
+		pm.color = Color(0.90, 0.96, 0.98, 0.36)
+		gp.process_material = pm
+
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.0, 1.0)
+		var qmat := StandardMaterial3D.new()
+		qmat.albedo_texture = mist_tex
+		qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		qmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		qmat.vertex_color_use_as_albedo = true
+		qmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		quad.material = qmat
+		gp.draw_pass_1 = quad
+		atmosphere_root.add_child(gp)
+
+	# 5. 10 Nénuphars flottant sur le lac
 	var lily_scene: PackedScene = load("res://assets/models/pixar_lilypad.glb")
 	if lily_scene:
 		var offsets: Array[Vector2] = [
@@ -468,14 +518,19 @@ func _populate_biomes() -> void:
 	var hut_scene: PackedScene = load("res://assets/models/pixar_hut.glb")
 	var fern_scene: PackedScene = load("res://assets/models/ph_fern.glb")
 	var grass_scene: PackedScene = load("res://assets/models/ph_grass.glb")
+	var grass2_scene: PackedScene = load("res://assets/models/ph_grass_02.glb")
 	var dandelion_scene: PackedScene = load("res://assets/models/ph_dandelion.glb")
 	var shrub_scene: PackedScene = load("res://assets/models/ph_shrub.glb")
+	var shrub1_scene: PackedScene = load("res://assets/models/ph_shrub_01.glb")
 	var boulder_scene: PackedScene = load("res://assets/models/ph_boulder.glb")
 	var moss_rock_scene: PackedScene = load("res://assets/models/ph_moss_rock.glb")
+	var moss_rock2_scene: PackedScene = load("res://assets/models/ph_moss_rock_02.glb")
 	var log_scene: PackedScene = load("res://assets/models/ph_fallen_log.glb")
+	var stump_scene: PackedScene = load("res://assets/models/ph_stump.glb")
+	var fire_pit_scene: PackedScene = load("res://assets/models/ph_fire_pit.glb")
 	var mush_scene: PackedScene = load("res://assets/models/pixar_mushroom.glb")
 
-	# 1. Village d'Outa : 2 cabanes Pixar + lanternes chaudes + tronc moussu Poly Haven
+	# 1. Village d'Outa : 2 cabanes en bois & pierre moussue + foyer de camp + troncs/souches
 	if hut_scene:
 		var huts: Array[Dictionary] = [
 			{"pos": Vector2(-9.5, -6.5), "rot": 0.65, "sc": 1.05},
@@ -485,7 +540,7 @@ func _populate_biomes() -> void:
 			var hp: Vector2 = h["pos"]
 			var hy := get_terrain_height(hp.x, hp.y)
 			var hut: Node3D = hut_scene.instantiate()
-			hut.position = Vector3(hp.x, hy - 0.16, hp.y)
+			hut.position = Vector3(hp.x, hy - 0.18, hp.y)
 			hut.rotation.y = h["rot"]
 			hut.scale = Vector3.ONE * float(h["sc"])
 			forest_props.add_child(hut)
@@ -502,21 +557,81 @@ func _populate_biomes() -> void:
 
 			var lamp := OmniLight3D.new()
 			lamp.position = Vector3(0.0, 2.3, 2.8)
-			lamp.light_color = Color(1.0, 0.76, 0.36)
-			lamp.light_energy = 1.4
-			lamp.omni_range = 12.0
+			lamp.light_color = Color(1.0, 0.72, 0.32)
+			lamp.light_energy = 1.6
+			lamp.omni_range = 13.0
 			lamp.omni_attenuation = 1.6
 			hut.add_child(lamp)
 			_hut_lights.append(lamp)
+
+	# Foyer de camp photogrammétrique Poly Haven + lumière vacillante + braises GPUParticles3D !
+	if fire_pit_scene:
+		var fp: Node3D = fire_pit_scene.instantiate()
+		var fpos := Vector2(-4.8, 1.8)
+		var fy := get_terrain_height(fpos.x, fpos.y)
+		fp.position = Vector3(fpos.x, fy - 0.06, fpos.y)
+		fp.scale = Vector3.ONE * 1.15
+		forest_props.add_child(fp)
+
+		_campfire_light = OmniLight3D.new()
+		_campfire_light.position = Vector3(fpos.x, fy + 0.9, fpos.y)
+		_campfire_light.light_color = Color(1.0, 0.56, 0.20)
+		_campfire_light.light_energy = 2.4
+		_campfire_light.omni_range = 14.0
+		_campfire_light.omni_attenuation = 1.7
+		atmosphere_root.add_child(_campfire_light)
+
+		var embers := GPUParticles3D.new()
+		embers.position = Vector3(fpos.x, fy + 0.35, fpos.y)
+		embers.amount = 24
+		embers.lifetime = 2.4
+		embers.preprocess = 1.5
+		var epm := ParticleProcessMaterial.new()
+		epm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		epm.emission_sphere_radius = 0.45
+		epm.direction = Vector3(0.0, 1.0, 0.0)
+		epm.spread = 22.0
+		epm.initial_velocity_min = 0.7
+		epm.initial_velocity_max = 1.6
+		epm.gravity = Vector3(0.15, 0.3, 0.05)
+		epm.scale_min = 0.08
+		epm.scale_max = 0.18
+		epm.color = Color(1.0, 0.62, 0.18, 0.95)
+		embers.process_material = epm
+		var eq := QuadMesh.new()
+		eq.size = Vector2(1.0, 1.0)
+		var emat := StandardMaterial3D.new()
+		emat.albedo_texture = load("res://assets/textures/vfx_spark_glow.png")
+		emat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		emat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		emat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		emat.vertex_color_use_as_albedo = true
+		emat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		eq.material = emat
+		embers.draw_pass_1 = eq
+		atmosphere_root.add_child(embers)
 
 	if log_scene:
 		var log_spots: Array[Vector2] = [Vector2(-6.5, 11.0), Vector2(-34.0, -18.0), Vector2(44.0, 8.0), Vector2(-24.0, -48.0)]
 		for lp in log_spots:
 			var lg: Node3D = log_scene.instantiate()
-			lg.position = Vector3(lp.x, get_terrain_height(lp.x, lp.y) - 0.15, lp.y)
+			lg.position = Vector3(lp.x, get_terrain_height(lp.x, lp.y) - 0.42, lp.y)
 			lg.rotation.y = rng.randf_range(0.0, TAU)
-			lg.scale = Vector3.ONE * rng.randf_range(0.95, 1.45)
+			lg.scale = Vector3.ONE * rng.randf_range(0.95, 1.40)
 			forest_props.add_child(lg)
+
+	if stump_scene:
+		var stump_spots: Array[Vector2] = [
+			Vector2(6.5, 4.5), Vector2(-14.5, -2.0), Vector2(14.0, -8.5),
+			Vector2(-19.0, 14.0), Vector2(28.0, 14.0), Vector2(-28.0, -30.0),
+		]
+		for sp in stump_spots:
+			var stp: Node3D = stump_scene.instantiate()
+			stp.position = Vector3(sp.x, get_terrain_height(sp.x, sp.y) - 0.12, sp.y)
+			stp.rotation.y = rng.randf_range(0.0, TAU)
+			stp.scale = Vector3.ONE * rng.randf_range(0.85, 1.30)
+			forest_props.add_child(stp)
 
 	# 2. FORÊTS DENSES (arbres à feuilles individuelles & conifères) + bosquets isolés en plaine
 	var placed_trees: int = 0
@@ -524,7 +639,7 @@ func _populate_biomes() -> void:
 	while placed_trees < dense_forest_trees and attempts < dense_forest_trees * 5:
 		attempts += 1
 		var angle := rng.randf_range(0.0, TAU)
-		var dist := rng.randf_range(16.0, 138.0)
+		var dist := rng.randf_range(16.0, 235.0)
 		var x := cos(angle) * dist
 		var z := sin(angle) * dist
 
@@ -603,57 +718,81 @@ func _populate_biomes() -> void:
 			if Vector2(x - POND_CENTER.x, z - POND_CENTER.y).length() < POND_RADIUS + 1.5:
 				continue
 			var is_flower := rng.randf() < 0.68
-			var p_scene := dandelion_scene if is_flower else shrub_scene
+			var p_scene: PackedScene = dandelion_scene if is_flower else (shrub1_scene if (i % 2 == 0 and shrub1_scene != null) else shrub_scene)
 			var p_node: Node3D = p_scene.instantiate()
 			var sc := rng.randf_range(0.95, 1.55) if is_flower else rng.randf_range(0.85, 1.45)
 			p_node.position = Vector3(x, get_terrain_height(x, z) - 0.04, z)
 			p_node.rotation.y = rng.randf_range(0.0, TAU)
 			p_node.scale = Vector3.ONE * sc
 			forest_props.add_child(p_node)
-			_upgrade_foliage_wind(p_node, "plant_flower" if is_flower else "plant_shrub", "Plant_", true)
+			var skey := "plant_flower" if is_flower else ("plant_shrub1" if p_scene == shrub1_scene else "plant_shrub")
+			_upgrade_foliage_wind(p_node, skey, "Plant_", true)
+
+	# Buissons forestiers Poly Haven autour de la clairière & du lac
+	if shrub1_scene:
+		for i in range(28):
+			var a := rng.randf_range(0.0, TAU)
+			var d := rng.randf_range(8.5, 42.0)
+			var x := cos(a) * d
+			var z := sin(a) * d
+			if Vector2(x - POND_CENTER.x, z - POND_CENTER.y).length() < POND_RADIUS + 1.2:
+				continue
+			if Vector2(x, z).distance_to(Vector2(0.0, 5.0)) < 5.5:
+				continue
+			var sh: Node3D = shrub1_scene.instantiate()
+			var sc := rng.randf_range(0.78, 1.38)
+			sh.position = Vector3(x, get_terrain_height(x, z) - 0.08, z)
+			sh.rotation.y = rng.randf_range(0.0, TAU)
+			sh.scale = Vector3.ONE * sc
+			forest_props.add_child(sh)
+			_upgrade_foliage_wind(sh, "plant_shrub1", "Plant_", true)
 
 	# 4. SOUS-BOIS DENSE : Fougères botaniques Poly Haven
 	if fern_scene:
 		for i in range(forest_ferns_count):
 			var a := rng.randf_range(0.0, TAU)
-			var d := rng.randf_range(9.0, 96.0)
+			var d := rng.randf_range(7.0, 96.0)
 			var x := cos(a) * d
 			var z := sin(a) * d
 			if is_in_plains(x, z) or Vector2(x - POND_CENTER.x, z - POND_CENTER.y).length() < POND_RADIUS + 0.5:
 				continue
 			var fn: Node3D = fern_scene.instantiate()
 			var sc := rng.randf_range(0.85, 1.65)
-			fn.position = Vector3(x, get_terrain_height(x, z) - 0.04, z)
+			fn.position = Vector3(x, get_terrain_height(x, z) - 0.06, z)
 			fn.rotation.y = rng.randf_range(0.0, TAU)
 			fn.scale = Vector3.ONE * sc
 			forest_props.add_child(fn)
 			_upgrade_foliage_wind(fn, "plant_fern", "Plant_", true)
 
-	# 5. ROCHERS PHOTOGRAMMÉTRIQUES (autour du lac, des cascades et dans les forêts)
-	for i in range(rock_count):
-		var r_scene := moss_rock_scene if (i % 2 == 0 and moss_rock_scene != null) else boulder_scene
-		if r_scene == null:
-			continue
+	# 5. ROCHERS PHOTOGRAMMÉTRIQUES (moussus & galets autour du lac, cascades et forêts)
+	var rock_pool: Array[PackedScene] = []
+	if moss_rock_scene: rock_pool.append(moss_rock_scene)
+	if moss_rock2_scene: rock_pool.append(moss_rock2_scene)
+	if boulder_scene: rock_pool.append(boulder_scene)
+	for i in range(rock_count + 16):
+		if rock_pool.is_empty():
+			break
+		var r_scene: PackedScene = rock_pool[i % rock_pool.size()]
 		var x: float
 		var z: float
-		if i < 14:
-			var a := (TAU / 14.0) * float(i) + rng.randf_range(-0.18, 0.18)
-			var rad := POND_RADIUS + rng.randf_range(0.4, 3.2)
+		if i < 20:
+			var a := (TAU / 20.0) * float(i) + rng.randf_range(-0.16, 0.16)
+			var rad := POND_RADIUS + rng.randf_range(-0.4, 3.0)
 			x = POND_CENTER.x + cos(a) * rad
 			z = POND_CENTER.y + sin(a) * rad
 		else:
 			var a := rng.randf_range(0.0, TAU)
-			var d := rng.randf_range(16.0, 118.0)
+			var d := rng.randf_range(14.0, 118.0)
 			x = cos(a) * d
 			z = sin(a) * d
 		var rk: Node3D = r_scene.instantiate()
-		var sc := rng.randf_range(0.70, 1.75)
-		rk.position = Vector3(x, get_terrain_height(x, z) - 0.25, z)
+		var sc := rng.randf_range(0.65, 1.55)
+		rk.position = Vector3(x, get_terrain_height(x, z) - 0.36, z)
 		rk.rotation.y = rng.randf_range(0.0, TAU)
-		rk.scale = Vector3(sc, sc * rng.randf_range(0.75, 1.20), sc)
+		rk.scale = Vector3(sc, sc * rng.randf_range(0.70, 1.15), sc)
 		forest_props.add_child(rk)
 
-	# 6. Champignons lumineux Pixar dans les sous-bois et près de l'eau
+	# 6. Champignons forestiers dans les sous-bois et près de l'eau
 	if mush_scene:
 		for i in range(mushroom_count):
 			var a := rng.randf_range(0.0, TAU)
@@ -663,11 +802,93 @@ func _populate_biomes() -> void:
 			if is_in_plains(x, z) or Vector2(x - POND_CENTER.x, z - POND_CENTER.y).length() < POND_RADIUS + 0.8:
 				continue
 			var m: Node3D = mush_scene.instantiate()
-			var sc := rng.randf_range(0.70, 1.38)
+			var sc := rng.randf_range(0.55, 1.05)
 			m.position = Vector3(x, get_terrain_height(x, z) - 0.04, z)
 			m.rotation.y = rng.randf_range(0.0, TAU)
 			m.scale = Vector3.ONE * sc
 			forest_props.add_child(m)
+
+	# 7. Tapis d'herbe dense GPU MultiMeshInstance3D (900 touffes Poly Haven en 1 draw call !)
+	if grass2_scene:
+		_spawn_multimesh_grass(grass2_scene, rng)
+
+
+func _find_first_mesh_instance(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node as MeshInstance3D
+	for c in node.get_children():
+		var found := _find_first_mesh_instance(c)
+		if found:
+			return found
+	return null
+
+
+func _spawn_multimesh_grass(grass_scene: PackedScene, rng: RandomNumberGenerator) -> void:
+	var tmp: Node3D = grass_scene.instantiate()
+	var mi := _find_first_mesh_instance(tmp)
+	if mi == null or mi.mesh == null:
+		tmp.queue_free()
+		return
+	var gmesh: Mesh = mi.mesh
+	var gmat := _get_or_create_wind_mat("plant_grass2_mm", mi, true)
+	tmp.queue_free()
+
+	var transforms: Array[Transform3D] = []
+	for i in range(1600):
+		var x: float
+		var z: float
+		if i < 480:
+			# Autour de la clairière, des sentiers et des berges du lac
+			var a := rng.randf_range(0.0, TAU)
+			var d := rng.randf_range(3.8, 38.0)
+			x = cos(a) * d
+			z = sin(a) * d
+		elif i < 1150:
+			# Vastes Grandes Plaines Fleuries
+			x = rng.randf_range(-110.0, 95.0)
+			z = rng.randf_range(14.0, 175.0)
+		else:
+			# Sous-bois de la forêt dense
+			var a := rng.randf_range(0.0, TAU)
+			var d := rng.randf_range(18.0, 145.0)
+			x = cos(a) * d
+			z = sin(a) * d
+		var p2 := Vector2(x, z)
+		if p2.distance_to(POND_CENTER) < POND_RADIUS + 0.6:
+			continue
+		if p2.distance_to(Vector2(-4.8, 1.8)) < 2.2:
+			continue
+		var y := get_terrain_height(x, z)
+		if y > 7.5:
+			continue
+		var sc := rng.randf_range(1.05, 1.92)
+		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.35), sc))
+		transforms.append(Transform3D(b, Vector3(x, y - 0.05, z)))
+
+	if transforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = gmesh
+	mm.instance_count = transforms.size()
+	for idx in range(transforms.size()):
+		mm.set_instance_transform(idx, transforms[idx])
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = gmat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	forest_props.add_child(mmi)
+
+
+func _find_anim_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for c in node.get_children():
+		var found := _find_anim_player(c)
+		if found:
+			return found
+	return null
 
 
 func _spawn_tribe_elders() -> void:
@@ -680,19 +901,19 @@ func _spawn_tribe_elders() -> void:
 			"name": "Sage Kora",
 			"pos": Vector2(-4.5, -2.5),
 			"rot": 0.65,
-			"msg": "Explore notre vaste monde, Outa ! Au nord-est rugissent les Cascades Émeraude, au sud s'étendent les Plaines Fleuries, et à l'ouest la Forêt Dense.",
+			"msg": "Explore notre vaste monde de 560 m, Outa ! Au nord-est rugissent les Cascades Émeraude, au sud s'étendent les Plaines Fleuries, et à l'ouest la Forêt Dense.",
 		},
 		{
 			"name": "Ancien Mylo",
 			"pos": Vector2(10.5, -14.5),
 			"rot": -0.85,
-			"msg": "Approche du grand lac sous les cascades ! Touche l'eau au doigt ou marche dedans pour créer des ondes et faire danser les nénuphars !",
+			"msg": "Approche du grand lac sous les cascades ! Clique ou touche l'eau pour créer des ondes et faire danser les nénuphars !",
 		},
 		{
 			"name": "Gardienne Luma",
 			"pos": Vector2(-6.0, 34.0),
 			"rot": 2.95,
-			"msg": "Ici commencent les Grandes Plaines Fleuries ! Essaie le bouton Vent en haut à droite pour voir les prairies et les feuilles onduler.",
+			"msg": "Ici commencent les Grandes Plaines Fleuries ! Maintiens Shift pour courir et utilise la molette de la souris pour ajuster la caméra.",
 		},
 	]
 
@@ -702,7 +923,15 @@ func _spawn_tribe_elders() -> void:
 		inst.position = Vector3(p2.x, get_terrain_height(p2.x, p2.y), p2.y)
 		inst.rotation.y = s["rot"]
 		forest_props.add_child(inst)
-		_elders.append({"node": inst, "name": s["name"], "msg": s["msg"]})
+		var ap := _find_anim_player(inst)
+		if ap:
+			for an in ap.get_animation_list():
+				var a: Animation = ap.get_animation(an)
+				if a:
+					a.loop_mode = Animation.LOOP_LINEAR
+			if ap.has_animation("Idle"):
+				ap.play("Idle")
+		_elders.append({"node": inst, "anim": ap, "name": s["name"], "msg": s["msg"]})
 
 
 func _spawn_relics() -> void:
@@ -867,6 +1096,9 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	_update_biome_hud()
 
+	if _campfire_light:
+		_campfire_light.light_energy = 2.2 + sin(_elapsed * 9.5) * 0.35 + cos(_elapsed * 15.2) * 0.22
+
 	if _water_mat:
 		_water_mat.set_shader_parameter("time_sec", _elapsed)
 
@@ -989,6 +1221,9 @@ func trigger_interact() -> void:
 	var elder := _get_nearest_elder(4.8)
 	if not elder.is_empty():
 		hud.show_dialogue(elder["name"], elder["msg"])
+		var ap = elder.get("anim", null)
+		if ap is AnimationPlayer and (ap as AnimationPlayer).has_animation("Talk"):
+			(ap as AnimationPlayer).play("Talk", 0.2)
 
 
 func cycle_time_mode() -> void:
@@ -1026,6 +1261,8 @@ func _apply_time_mode(idx: int) -> void:
 	if env:
 		env.fog_light_color = cfg["fog_color"]
 		env.fog_density = cfg["fog_density"]
+		env.tonemap_exposure = cfg["exposure"]
+		env.ambient_light_energy = cfg["ambient_energy"]
 		var sky_tex = load(cfg["sky"])
 		if sky_tex and env.sky and env.sky.sky_material is PanoramaSkyMaterial:
 			(env.sky.sky_material as PanoramaSkyMaterial).panorama = sky_tex

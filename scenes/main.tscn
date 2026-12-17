@@ -3,10 +3,11 @@
 [ext_resource type="Script" path="res://scripts/forest_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
 [ext_resource type="Script" path="res://scripts/touch_hud.gd" id="3_hud"]
-[ext_resource type="Texture2D" path="res://assets/textures/hdri_morning.jpg" id="4_sky"]
+[ext_resource type="Texture2D" path="res://assets/textures/sky_morning.hdr" id="4_sky"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_1"]
 panorama = ExtResource("4_sky")
+energy_multiplier = 0.92
 
 [sub_resource type="Sky" id="Sky_1"]
 sky_material = SubResource("PanoramaSkyMaterial_1")
@@ -15,19 +16,27 @@ sky_material = SubResource("PanoramaSkyMaterial_1")
 background_mode = 2
 sky = SubResource("Sky_1")
 ambient_light_source = 3
-ambient_light_sky_contribution = 0.78
-tonemap_mode = 3
-tonemap_exposure = 1.08
+ambient_light_sky_contribution = 0.68
+ambient_light_energy = 0.72
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 0.88
 glow_enabled = true
-glow_intensity = 0.52
-glow_strength = 0.85
-glow_bloom = 0.18
+glow_intensity = 0.24
+glow_strength = 0.70
+glow_bloom = 0.05
+glow_hdr_threshold = 1.18
 fog_enabled = true
-fog_light_color = Color(0.74, 0.86, 0.82, 1)
-fog_light_energy = 1.05
-fog_sun_scatter = 0.30
-fog_density = 0.0028
-fog_sky_affect = 0.28
+fog_light_color = Color(0.62, 0.74, 0.82, 1)
+fog_light_energy = 0.76
+fog_sun_scatter = 0.42
+fog_density = 0.0030
+fog_aerial_perspective = 0.45
+fog_sky_affect = 0.22
+adjustment_enabled = true
+adjustment_brightness = 0.98
+adjustment_contrast = 1.12
+adjustment_saturation = 1.06
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_1"]
 radius = 0.42
@@ -41,18 +50,21 @@ environment = SubResource("Environment_1")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.819152, -0.34202, 0.46194, 0, 0.803857, 0.594823, -0.573576, -0.487251, 0.658481, 0, 36, 0)
-light_color = Color(1, 0.94, 0.80, 1)
-light_energy = 1.55
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 1.25
 shadow_enabled = true
-shadow_bias = 0.035
-shadow_normal_bias = 1.4
+shadow_bias = 0.03
+shadow_normal_bias = 1.2
+shadow_blur = 1.8
+directional_shadow_mode = 2
 directional_shadow_blend_splits = true
-directional_shadow_max_distance = 120.0
+directional_shadow_fade_start = 0.82
+directional_shadow_max_distance = 130.0
 
 [node name="SkyFillLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.82, 0.38, -0.42, 0, 0.74, 0.67, 0.57, 0.55, -0.61, 0, 24, 0)
-light_color = Color(0.62, 0.82, 1, 1)
-light_energy = 0.30
+light_color = Color(0.55, 0.76, 1, 1)
+light_energy = 0.16
 shadow_enabled = false
 
 [node name="TerrainRoot" type="Node3D" parent="."]
@@ -79,8 +91,8 @@ spring_length = 5.6
 margin = 0.35
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
-fov = 60.0
-far = 480.0
+fov = 58.0
+far = 650.0
 
 [node name="TouchHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud")

@@ -147,7 +147,7 @@ func _build_ui(total_relics: int) -> void:
 	_dialogue_body.add_theme_color_override("font_color", Color(0.95, 0.96, 0.94))
 	vbox.add_child(_dialogue_body)
 
-	show_dialogue("Bienvenue dans la Forêt Pixar", "Glisse à gauche pour marcher, à droite pour la caméra, et touche l'eau de l'étang pour créer des ondes !")
+	show_dialogue("Bienvenue dans la Forêt d'Outa", "Clavier AZERTY : Z Q S D (bouger), Shift (courir), Espace (sauter), E (parler), Souris (caméra & molette zoom, Échap pour libérer). Sur tablette : joystick gauche + glisser droite.", 8.0)
 
 
 func _make_button(label: String, min_size: Vector2, bg: Color, radius: int = 16) -> Button:
